@@ -49,6 +49,8 @@ class MarkController extends Controller
             'assignment_id' => ['required', 'exists:assignments,id'],
             'scores' => ['present', 'array'],
             'scores.*' => ['nullable', 'numeric', 'between:0,100'],
+            'comments' => ['sometimes', 'array'],
+            'comments.*' => ['nullable', 'string', 'max:500'],
         ]);
 
         $assignment = $this->assignableTo($request, (int) $data['assignment_id']);
@@ -61,13 +63,18 @@ class MarkController extends Controller
                 continue;
             }
 
+            $comment = trim((string) ($data['comments'][$studentId] ?? ''));
+
             Mark::updateOrCreate(
                 [
                     'student_id' => (int) $studentId,
                     'assignment_id' => $assignment->id,
                     'term_id' => $data['term_id'],
                 ],
-                ['score' => $score === '' ? null : $score],
+                [
+                    'score' => $score === '' ? null : $score,
+                    'teacher_comment' => $comment === '' ? null : $comment,
+                ],
             );
         }
 

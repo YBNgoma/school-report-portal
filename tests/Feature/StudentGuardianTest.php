@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Support\Str;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -76,6 +77,23 @@ class StudentGuardianTest extends TestCase
             'admission_number' => 'ADM-2001',
             'name' => 'Duplicate',
         ])->assertInvalid(['admission_number']);
+    }
+
+    public function test_birth_certificate_ids_follow_the_document_format(): void
+    {
+        $this->actingAs($this->admin)->post('/students', [
+            'admission_number' => 'ADM-2101',
+            'name' => 'Bad Format',
+            'birth_certificate_number' => 'AB-0000000X00',
+        ])->assertInvalid(['birth_certificate_number']);
+
+        foreach (['00-0000007X71', '00-0000003C15'] as $validId) {
+            $this->actingAs($this->admin)->post('/students', [
+                'admission_number' => 'ADM-2200-'.Str::uuid()->toString(),
+                'name' => 'Valid Format',
+                'birth_certificate_number' => $validId,
+            ])->assertRedirect('/students');
+        }
     }
 
     public function test_student_guardian_links_can_be_updated(): void

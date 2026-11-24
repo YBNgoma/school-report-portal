@@ -12,7 +12,7 @@ class Student extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['admission_number', 'name', 'date_of_birth', 'school_class_id'];
+    protected $fillable = ['admission_number', 'birth_certificate_number', 'name', 'date_of_birth', 'school_class_id'];
 
     protected function casts(): array
     {

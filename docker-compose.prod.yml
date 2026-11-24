@@ -8,6 +8,17 @@ x-app: &app
   restart: unless-stopped
   volumes:
     - storage:/var/www/html/storage
+  healthcheck:
+    test: ["CMD", "php", "artisan", "about", "--only=environment"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 60s
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
   depends_on:
     postgres:
       condition: service_healthy
@@ -17,6 +28,11 @@ x-app: &app
 services:
   app:
     <<: *app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   nginx:
     build:
@@ -31,15 +47,25 @@ services:
       - ./docker/certs:/etc/nginx/certs:ro
       - certbot-webroot:/var/www/certbot:ro
     depends_on:
-      - app
+      app:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   queue:
     <<: *app
     command: php artisan queue:work --tries=3 --timeout=300 --sleep=3
+    healthcheck:
+      disable: true
 
   scheduler:
     <<: *app
     command: php artisan schedule:work
+    healthcheck:
+      disable: true
 
   postgres:
     image: postgres:17-alpine
@@ -55,6 +81,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
 
   redis:
     image: redis:7-alpine
@@ -62,6 +93,33 @@ services:
     command: redis-server --appendonly yes
     volumes:
       - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  # Run on demand to issue/renew certificates:
+  #   docker compose -f docker-compose.prod.yml --profile tls run --rm certbot
+  # Needs DOMAIN and LETSENCRYPT_EMAIL in .env.
+  certbot:
+    image: certbot/certbot:latest
+    profiles: ["tls"]
+    volumes:
+      - ./docker/certs:/etc/letsencrypt
+      - certbot-webroot:/var/www/certbot
+    entrypoint: >
+      sh -c "certbot certonly --webroot -w /var/www/certbot
+      -d $${DOMAIN:?set DOMAIN in .env}
+      --email $${LETSENCRYPT_EMAIL:?set LETSENCRYPT_EMAIL in .env}
+      --agree-tos --no-eff-email --non-interactive
+      && cp -L /etc/letsencrypt/live/$${DOMAIN}/fullchain.pem /etc/letsencrypt/fullchain.pem
+      && cp -L /etc/letsencrypt/live/$${DOMAIN}/privkey.pem /etc/letsencrypt/privkey.pem"
 
 volumes:
   pgdata:

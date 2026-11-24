@@ -11,11 +11,11 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-screen bg-[#f0f9ff] text-[#0c4a6e] antialiased">
+    <body class="min-h-screen bg-[#f4f6fb] text-[#14286b] antialiased">
         <div class="flex min-h-screen" data-shell data-sidebar-open="true">
-            <aside id="sidebar" class="app-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#0369a1] text-white">
+            <aside id="sidebar" class="app-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-[#1e3a8a] text-white print:hidden">
                 <div class="flex items-center gap-3 px-5 pt-6 pb-5">
-                    <span class="grid h-9 w-9 place-items-center rounded-xl bg-white text-[#0369a1] font-display text-lg font-bold">S</span>
+                    <img src="{{ asset('images/school-logo.png') }}" alt="David Livingstone Memorial High School" class="h-9 w-auto" />
                     <span class="sidebar-label font-display text-lg leading-tight">School<br>Report Portal</span>
                 </div>
 
@@ -88,10 +88,10 @@
                 </div>
             </aside>
 
-            <div data-sidebar-backdrop class="app-backdrop fixed inset-0 z-30 bg-[#0c4a6e]/40 lg:hidden"></div>
+            <div data-sidebar-backdrop class="app-backdrop fixed inset-0 z-30 bg-[#14286b]/40 lg:hidden"></div>
 
             <div class="app-content flex min-w-0 flex-1 flex-col">
-                <header class="sticky top-0 z-20 flex items-center gap-4 border-b border-[#e0ecf5] bg-[#f0f9ff]/90 px-6 py-4 backdrop-blur">
+                <header class="sticky top-0 z-20 flex items-center gap-4 border-b border-[#dde3ee] bg-[#f4f6fb]/90 px-6 py-4 backdrop-blur print:hidden">
                     <button type="button" data-sidebar-toggle aria-controls="sidebar" aria-expanded="true"
                         class="icon-btn grid h-9 w-9 place-items-center rounded-lg"
                         aria-label="Toggle navigation">
@@ -103,7 +103,7 @@
 
                 <main class="mx-auto w-full max-w-6xl flex-1 px-6 py-8">
                     @if (session('status'))
-                        <div class="mb-6 rounded-xl border border-[#bae6fd] bg-[#e0f2fe] px-4 py-3 text-sm text-[#0369a1]">
+                        <div class="mb-6 rounded-xl border border-[#c5d2ec] bg-[#e3e9f7] px-4 py-3 text-sm text-[#1e3a8a]">
                             {{ session('status') }}
                         </div>
                     @endif

@@ -32,6 +32,22 @@ The seeder creates one user per role. All of them use the password `password`.
 
 The seeder also adds demo setup data: academic year 2026/2027 with three terms, two classes (Grade 7A and Grade 8A) and four subjects.
 
+## Parent sign-in
+
+Parents sign in at `/parent-login` (or follow the "Sign in with your child's
+birth-certificate ID" link on the login page) with the child's birth-certificate
+ID **plus a password** — never just the ID alone.
+
+- Admins enter each child's birth-certificate ID when adding or editing the student
+  (Students → Add student). It is optional, but a child without one cannot be
+  signed into by a parent.
+- On the first login with an ID, the parent chooses a password (with a confirm
+  field); the account is created for that child with that password. Later logins
+  use the ID plus the same password, so everyone signing in with the same
+  child's ID shares one parent account.
+- The parent portal at `/portal` lists the child's published reports as PDF
+  downloads.
+
 ## Running tests
 
 ```bash
@@ -42,4 +58,15 @@ Use this command rather than `php artisan test` inside the container. The Docker
 
 ## Backups
 
-The app runs `php artisan backup:database` every day, using `pg_dump`. Dumps go to `storage/app/backups`. Restore one with `pg_restore`. Dumps stay on the server, so copy them off it yourself.
+The app runs `php artisan backup:database` every day, using `pg_dump`. Dumps go to `storage/app/backups` and are pruned after `BACKUP_KEEP_DAYS` (default 14). Restore one with `pg_restore`. Dumps stay on the server, so copy them off it yourself.
+
+## Going to production
+
+See [docs/production.md](docs/production.md) for the full runbook. Two commands do the parts that used to be manual:
+
+```bash
+docker compose -f docker-compose.prod.yml exec app php artisan portal:create-admin
+docker compose -f docker-compose.prod.yml exec app php artisan portal:production-check
+```
+
+The first creates (or promotes) an administrator, since demo seeding is skipped in production. The second verifies env, TLS/cookies, drivers, assets, leftover demo accounts and admin presence, and exits non-zero if anything is unsafe.

@@ -11,11 +11,11 @@
 
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-screen bg-[#f0f9ff] text-[#0c4a6e] antialiased">
+    <body class="min-h-screen bg-[#f4f6fb] text-[#14286b] antialiased">
         <div class="mx-auto grid min-h-screen max-w-5xl items-center gap-10 px-6 py-10 lg:grid-cols-2">
             <div class="hidden lg:block">
                 <a href="{{ url('/') }}" class="flex items-center gap-3">
-                    <span class="grid h-9 w-9 place-items-center rounded-xl bg-[#0ea5e9] font-display text-lg font-bold text-white">S</span>
+                    <img src="{{ asset('images/school-logo.png') }}" alt="David Livingstone Memorial High School" class="h-12 w-auto" />
                     <span class="font-display text-lg">School Report Portal</span>
                 </a>
                 <p class="font-display mt-10 text-4xl leading-tight">Every mark, every term, in one place.</p>
@@ -30,7 +30,7 @@
                 @endif
 
                 @if (session('status'))
-                    <div class="mb-4 rounded-lg border border-[#bae6fd] bg-[#e0f2fe] px-4 py-2 text-sm text-[#0369a1]">
+                    <div class="mb-4 rounded-lg border border-[#c5d2ec] bg-[#e3e9f7] px-4 py-2 text-sm text-[#1e3a8a]">
                         {{ session('status') }}
                     </div>
                 @endif

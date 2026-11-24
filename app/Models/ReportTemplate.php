@@ -12,9 +12,14 @@ class ReportTemplate extends Model
     /** Section keys that can be shown on a report card, in print order. */
     public const SECTIONS = [
         'student_details' => 'Student details',
+        'summary' => 'Overall score strip (average, band, strongest subject, attendance)',
         'attendance' => 'Attendance',
         'academic_performance' => 'Academic performance',
-        'prepared_by' => 'Prepared by (class teacher)',
+        'subject_comments' => 'Subject comments (teacher remarks per subject)',
+        'class_teacher_remarks' => "Class teacher's remarks",
+        'principal_remarks' => "Principal's remarks (head comments)",
+        'grade_scale' => 'Grading key (mark bands)',
+        'prepared_by' => 'Prepared by (class teacher signature line)',
     ];
 
     protected $fillable = ['sections'];
@@ -28,10 +33,11 @@ class ReportTemplate extends Model
 
     public static function current(): self
     {
-        return self::firstOrCreate(
-            ['id' => 1],
-            ['sections' => array_keys(self::SECTIONS)],
-        );
+        // NOTE: never look up by id here — id is guarded, so
+        // firstOrCreate(['id' => 1]) silently inserted a duplicate row per call.
+        return self::query()->first() ?? self::create([
+            'sections' => array_keys(self::SECTIONS),
+        ]);
     }
 
     public function shows(string $section): bool

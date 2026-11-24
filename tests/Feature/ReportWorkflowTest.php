@@ -143,4 +143,36 @@ class ReportWorkflowTest extends TestCase
         $this->actingAs($this->guardian)->get('/reports')->assertForbidden();
         $this->actingAs($this->guardian)->post('/reports/compile', ['term_id' => $this->term->id])->assertForbidden();
     }
+
+    public function test_bulk_approve_then_publish(): void
+    {
+        $this->actingAs($this->teacher)->post('/reports/compile', ['term_id' => $this->term->id]);
+
+        $this->actingAs($this->admin)->post('/reports/approve-all', ['term_id' => $this->term->id])
+            ->assertRedirect();
+        $this->assertSame(Report::APPROVED, Report::where('student_id', $this->student->id)->firstOrFail()->status);
+
+        $this->actingAs($this->admin)->post('/reports/publish-all', ['term_id' => $this->term->id])
+            ->assertRedirect();
+        $this->assertSame(Report::PUBLISHED, Report::where('student_id', $this->student->id)->firstOrFail()->status);
+    }
+
+    public function test_teachers_cannot_bulk_approve_or_publish(): void
+    {
+        $this->actingAs($this->teacher)->post('/reports/compile', ['term_id' => $this->term->id]);
+
+        $this->actingAs($this->teacher)->post('/reports/approve-all', ['term_id' => $this->term->id])->assertForbidden();
+        $this->actingAs($this->teacher)->post('/reports/publish-all', ['term_id' => $this->term->id])->assertForbidden();
+    }
+
+    public function test_remarks_require_a_matching_role(): void
+    {
+        $this->actingAs($this->teacher)->post('/reports/compile', ['term_id' => $this->term->id]);
+        $report = Report::where('student_id', $this->student->id)->firstOrFail();
+
+        // Guardians hold neither marks.enter nor reports.approve.
+        $this->actingAs($this->guardian)->post("/reports/{$report->id}/remarks", [
+            'class_teacher_comment' => 'Nice.',
+        ])->assertForbidden();
+    }
 }

@@ -18,7 +18,7 @@ class Report extends Model
 
     public const PUBLISHED = 'published';
 
-    protected $fillable = ['student_id', 'term_id', 'status', 'average', 'compiled_at', 'approved_at', 'published_at'];
+    protected $fillable = ['student_id', 'term_id', 'status', 'average', 'class_teacher_comment', 'principal_comment', 'compiled_at', 'approved_at', 'published_at'];
 
     protected function casts(): array
     {

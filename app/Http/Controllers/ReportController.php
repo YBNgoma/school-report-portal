@@ -58,12 +58,22 @@ class ReportController extends Controller
 
         $term = Term::findOrFail($data['term_id']);
         $students = Student::all();
+        $withoutMarks = [];
 
         foreach ($students as $student) {
             $existing = Report::where('student_id', $student->id)->where('term_id', $term->id)->first();
 
             if ($existing && in_array($existing->status, [Report::APPROVED, Report::PUBLISHED], true)) {
                 continue;
+            }
+
+            $markCount = Mark::where('student_id', $student->id)
+                ->where('term_id', $term->id)
+                ->whereNotNull('score')
+                ->count();
+
+            if ($markCount === 0) {
+                $withoutMarks[] = $student->name;
             }
 
             $average = Mark::where('student_id', $student->id)
@@ -83,8 +93,16 @@ class ReportController extends Controller
 
         AuditLog::record('report.compiled', "Compiled reports for {$term->name}", $term);
 
+        $message = __('Reports compiled.');
+
+        if ($withoutMarks !== []) {
+            $listed = implode(', ', array_slice($withoutMarks, 0, 5));
+            $extra = count($withoutMarks) > 5 ? __(' and :count more', ['count' => count($withoutMarks) - 5]) : '';
+            $message .= ' '.__('No marks yet for: :names:extra.', ['names' => $listed, 'extra' => $extra]);
+        }
+
         return redirect()->route('reports.index', ['term' => $term->id])
-            ->with('status', __('Reports compiled.'));
+            ->with('status', $message);
     }
 
     /**
@@ -95,29 +113,32 @@ class ReportController extends Controller
         $report->load(['student.schoolClass.classTeacher', 'term.academicYear']);
 
         $student = $report->student;
-        $class = $student->schoolClass;
-
-        $subjects = $class
+        $class = $student->schoolClass;            $subjects = $class
             ? Assignment::with(['subject', 'teacher'])
                 ->where('school_class_id', $class->id)
                 ->get()
                 ->sortBy('subject.name')
                 ->map(function (Assignment $assignment) use ($student, $report) {
-                    $score = Mark::where('student_id', $student->id)
+                    $mark = Mark::where('student_id', $student->id)
                         ->where('term_id', $report->term_id)
                         ->where('assignment_id', $assignment->id)
-                        ->value('score');
+                        ->first(['score', 'teacher_comment']);
+
+                    $score = $mark?->score;
 
                     return [
                         'name' => $assignment->subject->name,
                         'code' => $assignment->subject->code,
                         'teacher' => $assignment->teacher?->name,
                         'score' => $score,
-                        'comment' => $score === null ? null : self::commentFor((float) $score),
+                        'comment' => $mark?->teacher_comment
+                            ?: ($score === null ? null : self::commentFor((float) $score)),
                     ];
                 })
                 ->values()
             : collect();
+
+        [$position, $classSize] = self::positionFor($student, $report->term);
 
         $pdf = Pdf::loadView('reports.pdf', [
             'report' => $report,
@@ -130,6 +151,8 @@ class ReportController extends Controller
             'attendance' => $student->attendances()->where('term_id', $report->term_id)->first(),
             'sections' => collect(ReportTemplate::current()->sections ?? []),
             'date' => ($report->compiled_at ?? now())->format('j F Y'),
+            'position' => $position,
+            'classSize' => $classSize,
         ])->setPaper('a4');
 
         return $pdf->download('report-'.$student->admission_number.'-term-'.$report->term_id.'.pdf');
@@ -188,6 +211,123 @@ class ReportController extends Controller
             $score >= 60 => 'Good',
             default => 'Needs Improvement',
         };
+    }
+
+    /**
+     * Save teacher/head comments on a report card.
+     * Class teachers (or admins) may write the class-teacher comment;
+     * only staff with report approval rights may write the principal comment.
+     * Published reports are locked.
+     */
+    public function remarks(Request $request, Report $report)
+    {
+        if ($report->status === Report::PUBLISHED) {
+            return back()->withErrors(['status' => __('Published reports are locked.')]);
+        }
+
+        $data = $request->validate([
+            'class_teacher_comment' => ['nullable', 'string', 'max:1000'],
+            'principal_comment' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $report->load('student.schoolClass');
+        $user = $request->user();
+        $isAdmin = $user->hasRole(Roles::ADMIN);
+        $isClassTeacher = $report->student->schoolClass
+            && (int) $report->student->schoolClass->class_teacher_id === (int) $user->id;
+
+        $canTeacher = $user->can(\App\Support\Permissions::MARKS_ENTER) && ($isAdmin || $isClassTeacher);
+        $canHead = $user->can(\App\Support\Permissions::REPORTS_APPROVE);
+        abort_unless($canTeacher || $canHead, 403);
+
+        $update = [];
+
+        if ($canTeacher && array_key_exists('class_teacher_comment', $data)) {
+            $comment = trim((string) $data['class_teacher_comment']);
+            $update['class_teacher_comment'] = $comment === '' ? null : $comment;
+        }
+
+        if ($canHead && array_key_exists('principal_comment', $data)) {
+            $comment = trim((string) $data['principal_comment']);
+            $update['principal_comment'] = $comment === '' ? null : $comment;
+        }
+
+        if ($update !== []) {
+            $report->update($update);
+            AuditLog::record('report.remarks.updated', "Updated remarks for student {$report->student_id}", $report);
+        }
+
+        return back()->with('status', __('Report remarks saved.'));
+    }
+
+    /**
+     * Approve every compiled report for a term in one go.
+     */
+    public function approveAll(Request $request)
+    {
+        $data = $request->validate([
+            'term_id' => ['required', 'exists:terms,id'],
+        ]);
+
+        $reports = Report::where('term_id', $data['term_id'])
+            ->where('status', Report::COMPILED)
+            ->get();
+
+        foreach ($reports as $report) {
+            $report->update(['status' => Report::APPROVED, 'approved_at' => now()]);
+        }
+
+        AuditLog::record('report.approved.bulk', "Bulk-approved {$reports->count()} reports for term {$data['term_id']}");
+
+        return back()->with('status', __('Approved :count report(s).', ['count' => $reports->count()]));
+    }
+
+    /**
+     * Publish every approved report for a term in one go.
+     */
+    public function publishAll(Request $request)
+    {
+        $data = $request->validate([
+            'term_id' => ['required', 'exists:terms,id'],
+        ]);
+
+        $reports = Report::where('term_id', $data['term_id'])
+            ->where('status', Report::APPROVED)
+            ->get();
+
+        foreach ($reports as $report) {
+            $report->update(['status' => Report::PUBLISHED, 'published_at' => now()]);
+        }
+
+        AuditLog::record('report.published.bulk', "Bulk-published {$reports->count()} reports for term {$data['term_id']}");
+
+        return back()->with('status', __('Published :count report(s).', ['count' => $reports->count()]));
+    }
+
+    /**
+     * Class position for a student in a term: 1 + number of classmates
+     * in the same class with a strictly higher compiled average.
+     *
+     * @return array{0: ?int, 1: int} [position or null, class size]
+     */
+    public static function positionFor(Student $student, Term $term): array
+    {
+        $classSize = Student::where('school_class_id', $student->school_class_id)->count();
+
+        $average = Report::where('student_id', $student->id)
+            ->where('term_id', $term->id)
+            ->value('average');
+
+        if ($average === null) {
+            return [null, $classSize];
+        }
+
+        $ahead = Report::where('term_id', $term->id)
+            ->where('average', '>', $average)
+            ->whereHas('student', fn ($q) => $q->where('school_class_id', $student->school_class_id))
+            ->count();
+
+        return [$ahead + 1, $classSize];
     }
 
     public function approve(Report $report)

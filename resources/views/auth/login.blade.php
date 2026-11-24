@@ -23,7 +23,7 @@
     </div>
 
     <label for="remember" class="flex items-center gap-2 text-sm">
-        <input id="remember" type="checkbox" name="remember" class="h-4 w-4 accent-[#0369a1]" />
+        <input id="remember" type="checkbox" name="remember" class="h-4 w-4 accent-[#1e3a8a]" />
         Remember me
     </label>
 
@@ -36,5 +36,10 @@
 <p class="mt-6 text-sm">
     No account yet?
     <a href="{{ route('register') }}" class="link">Register here</a>
+</p>
+
+<p class="mt-2 text-sm">
+    Are you a parent?
+    <a href="{{ route('parent.login') }}" class="link">Sign in with your child's birth-certificate ID</a>
 </p>
 @endsection

@@ -15,6 +15,7 @@
             @if ($editing) @method('PUT') @endif
 
             @error('admission_number')<p class="err">{{ $message }}</p>@enderror
+            @error('birth_certificate_number')<p class="err">{{ $message }}</p>@enderror
             @error('name')<p class="err">{{ $message }}</p>@enderror
             @error('date_of_birth')<p class="err">{{ $message }}</p>@enderror
             @error('school_class_id')<p class="err">{{ $message }}</p>@enderror
@@ -23,6 +24,12 @@
             <div>
                 <label for="admission_number" class="lbl">Admission number</label>
                 <x:text name="admission_number" value="{{ old('admission_number', $editing?->admission_number ?? '') }}" required placeholder="e.g. ADM-0001" />
+            </div>
+            <div>
+                <label for="birth_certificate_number" class="lbl">Birth certificate ID (parents sign in with this)</label>
+                <x:text name="birth_certificate_number"
+                    value="{{ old('birth_certificate_number', $editing?->birth_certificate_number ?? '') }}"
+                    placeholder="e.g. 00-0000001X00" />
             </div>
             <div>
                 <label for="name" class="lbl">Full name</label>
@@ -91,6 +98,9 @@
                         <td>
                             <span class="font-medium">{{ $student->name }}</span>
                             <span class="block text-xs text-[#5a7085]">{{ $student->admission_number }}</span>
+                            @if ($student->birth_certificate_number)
+                                <span class="block text-xs text-[#5a7085]">BC: {{ $student->birth_certificate_number }}</span>
+                            @endif
                         </td>
                         <td class="text-[#5a7085]">{{ $student->schoolClass?->name ?? '—' }}</td>
                         <td class="text-[#5a7085]">{{ $student->guardians->pluck('name')->join(', ') ?: '—' }}</td>

@@ -11,9 +11,9 @@ use Illuminate\Support\Facades\Process;
  */
 class BackupDatabase extends Command
 {
-    protected $signature = 'backup:database';
+    protected $signature = 'backup:database {--keep= : Delete dumps older than this many days}';
 
-    protected $description = 'Dump the database to storage/app/backups using pg_dump';
+    protected $description = 'Dump the database to storage/app/backups using pg_dump, pruning old dumps';
 
     public function handle(): int
     {
@@ -51,6 +51,32 @@ class BackupDatabase extends Command
 
         $this->info("Database backed up to {$file}");
 
+        $this->pruneOldDumps((int) ($this->option('keep') ?: config('backup.keep_days', 14)));
+
         return self::SUCCESS;
+    }
+
+    /**
+     * Remove dumps older than the retention window so the disk does not fill up.
+     */
+    private function pruneOldDumps(int $keepDays): void
+    {
+        if ($keepDays <= 0) {
+            return;
+        }
+
+        $cutoff = now()->subDays($keepDays)->getTimestamp();
+        $deleted = 0;
+
+        foreach (File::files(storage_path('app/backups')) as $dump) {
+            if ($dump->getExtension() === 'dump' && $dump->getMTime() < $cutoff) {
+                File::delete($dump->getPathname());
+                $deleted++;
+            }
+        }
+
+        if ($deleted > 0) {
+            $this->line("Pruned {$deleted} backup(s) older than {$keepDays} days");
+        }
     }
 }

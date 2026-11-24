@@ -10,7 +10,7 @@ class Mark extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['student_id', 'assignment_id', 'term_id', 'score'];
+    protected $fillable = ['student_id', 'assignment_id', 'term_id', 'score', 'teacher_comment'];
 
     protected function casts(): array
     {

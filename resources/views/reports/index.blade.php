@@ -17,13 +17,29 @@
 </form>
 
 @if ($selectedTerm)
-    @can(\App\Support\Permissions::REPORTS_COMPILE)
-        <form method="POST" action="{{ route('reports.compile') }}" class="mb-6">
-            @csrf
-            <input type="hidden" name="term_id" value="{{ $selectedTerm->id }}">
-            <button type="submit" class="btn btn-ghost">Compile reports for {{ $selectedTerm->name }}</button>
-        </form>
-    @endcan
+    <div class="mb-6 flex flex-wrap gap-3">
+        @can(\App\Support\Permissions::REPORTS_COMPILE)
+            <form method="POST" action="{{ route('reports.compile') }}">
+                @csrf
+                <input type="hidden" name="term_id" value="{{ $selectedTerm->id }}">
+                <button type="submit" class="btn btn-ghost">Compile reports for {{ $selectedTerm->name }}</button>
+            </form>
+        @endcan
+        @can(\App\Support\Permissions::REPORTS_APPROVE)
+            <form method="POST" action="{{ route('reports.approve-all') }}">
+                @csrf
+                <input type="hidden" name="term_id" value="{{ $selectedTerm->id }}">
+                <button type="submit" class="btn btn-ghost">Approve all compiled</button>
+            </form>
+        @endcan
+        @can(\App\Support\Permissions::REPORTS_PUBLISH)
+            <form method="POST" action="{{ route('reports.publish-all') }}">
+                @csrf
+                <input type="hidden" name="term_id" value="{{ $selectedTerm->id }}">
+                <button type="submit" class="btn btn-ghost">Publish all approved</button>
+            </form>
+        @endcan
+    </div>
 
     @if ($errors->has('status'))
         <p class="err mb-4">{{ $errors->first('status') }}</p>
@@ -63,6 +79,51 @@
             </table>
         </form>
     @endforeach
+
+    <div class="paper-card mb-6 p-6">
+        <p class="card-title">Report remarks</p>
+        <p class="page-lead mb-4">Class teachers write the class-teacher comment; staff with approval rights write the principal (head) comment. Both print on the PDF when enabled in Settings &rarr; Report template. Published reports are locked.</p>
+        <div class="grid gap-4">
+            @forelse ($reports as $report)
+                <form method="POST" action="{{ route('reports.remarks', $report) }}" class="rounded-xl border border-[#dde3ee] p-4">
+                    @csrf
+                    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <p class="font-medium">{{ $report->student?->name }} <span class="text-[#5a7085]">· {{ $report->student?->schoolClass?->name ?? '—' }}</span></p>
+                        <span class="badge">{{ $report->status }}</span>
+                    </div>
+                    <div class="grid gap-4 md:grid-cols-2">
+                        @can(\App\Support\Permissions::MARKS_ENTER)
+                            <div>
+                                <label class="lbl" for="teacher_{{ $report->id }}">Class-teacher comment</label>
+                                <textarea id="teacher_{{ $report->id }}" name="class_teacher_comment" rows="3" maxlength="1000"
+                                    placeholder="e.g. Commendable effort all term…"
+                                    @disabled($report->status === \App\Models\Report::PUBLISHED)
+                                    class="field w-full">{{ old('class_teacher_comment', $report->class_teacher_comment) }}</textarea>
+                            </div>
+                        @endcan
+                        @can(\App\Support\Permissions::REPORTS_APPROVE)
+                            <div>
+                                <label class="lbl" for="head_{{ $report->id }}">Principal (head) comment</label>
+                                <textarea id="head_{{ $report->id }}" name="principal_comment" rows="3" maxlength="1000"
+                                    placeholder="e.g. Very good progress…"
+                                    @disabled($report->status === \App\Models\Report::PUBLISHED)
+                                    class="field w-full">{{ old('principal_comment', $report->principal_comment) }}</textarea>
+                            </div>
+                        @endcan
+                    </div>
+                    @if ($report->status !== \App\Models\Report::PUBLISHED)
+                        <div class="mt-3 flex justify-end">
+                            <button type="submit" class="btn">Save remarks</button>
+                        </div>
+                    @else
+                        <p class="mt-3 text-sm text-[#5a7085]">Locked — this report is published.</p>
+                    @endif
+                </form>
+            @empty
+                <p class="py-2 text-[#5a7085]">No reports yet — compile them for this term first.</p>
+            @endforelse
+        </div>
+    </div>
 
     <div class="paper-card overflow-x-auto p-6">
         <table class="tbl">

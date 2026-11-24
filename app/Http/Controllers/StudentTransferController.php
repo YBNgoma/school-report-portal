@@ -9,11 +9,13 @@ use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * CSV export and import of student records (admission_number, name, date_of_birth).
+ * CSV export and import of student records. The export always includes the
+ * birth-certificate ID (for parent sign-in); the import accepts files with
+ * or without that column so older exports keep working.
  */
 class StudentTransferController extends Controller
 {
-    private const HEADERS = ['admission_number', 'name', 'date_of_birth'];
+    private const HEADERS = ['admission_number', 'name', 'date_of_birth', 'birth_certificate_number'];
 
     public function export(): StreamedResponse
     {
@@ -26,6 +28,7 @@ class StudentTransferController extends Controller
                     $student->admission_number,
                     $student->name,
                     $student->date_of_birth?->format('Y-m-d'),
+                    $student->birth_certificate_number,
                 ]);
             });
 
@@ -42,22 +45,42 @@ class StudentTransferController extends Controller
         $handle = fopen($request->file('file')->getRealPath(), 'r');
         $header = fgetcsv($handle);
 
-        if ($header === false || array_map('trim', $header) !== self::HEADERS) {
+        $header = $header === false ? null : array_map('trim', $header);
+        $columns = match ($header) {
+            self::HEADERS => self::HEADERS,
+            array_slice(self::HEADERS, 0, 3) => array_slice(self::HEADERS, 0, 3),
+            default => null,
+        };
+
+        if ($columns === null) {
             fclose($handle);
 
-            return back()->withErrors(['file' => __('The first row must be: admission_number, name, date_of_birth.')]);
+            return back()->withErrors(['file' => __(
+                'The first row must be: admission_number, name, date_of_birth, optionally followed by birth_certificate_number.',
+            )]);
         }
 
         $created = 0;
         $skipped = 0;
 
         while (($row = fgetcsv($handle)) !== false) {
-            $data = array_combine(self::HEADERS, array_pad(array_map('trim', $row), 3, null));
+            $data = array_combine($columns, array_pad(array_map('trim', $row), count($columns), null));
 
             $validator = Validator::make($data, [
                 'admission_number' => ['required', 'string', 'max:50', 'unique:students,admission_number'],
                 'name' => ['required', 'string', 'max:100'],
                 'date_of_birth' => ['nullable', 'date', 'before:today'],
+                // Same document layout as the manual student form:
+                // two digits, dash, seven digits, any letter or digit, two digits.
+                'birth_certificate_number' => [
+                    'nullable', 'string', 'max:20',
+                    'regex:/^[0-9]{2}-[0-9]{7}[A-Za-z0-9][0-9]{2}$/',
+                    'unique:students,birth_certificate_number',
+                ],
+            ], [
+                'birth_certificate_number.regex' => __(
+                    'The birth-certificate ID must look like 12-3456789A99 (two digits, a dash, seven digits, any letter or digit, two digits).',
+                ),
             ]);
 
             if ($validator->fails()) {
@@ -70,6 +93,7 @@ class StudentTransferController extends Controller
                 'admission_number' => $data['admission_number'],
                 'name' => $data['name'],
                 'date_of_birth' => $data['date_of_birth'] ?: null,
+                'birth_certificate_number' => ($data['birth_certificate_number'] ?? null) ?: null,
             ]);
             $created++;
         }

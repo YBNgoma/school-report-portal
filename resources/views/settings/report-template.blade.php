@@ -11,7 +11,7 @@
 
     @foreach ($sections as $key => $label)
         <label class="flex items-center gap-3 text-sm">
-            <input type="checkbox" name="sections[]" value="{{ $key }}" class="h-4 w-4 accent-[#0369a1]"
+            <input type="checkbox" name="sections[]" value="{{ $key }}" class="h-4 w-4 accent-[#1e3a8a]"
                 @checked(in_array($key, $template->sections ?? [], true))>
             {{ $label }}
         </label>

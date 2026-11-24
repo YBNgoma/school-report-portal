@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\NewPasswordController;
+use App\Http\Controllers\Auth\ParentLoginController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\AuditLogController;
@@ -35,6 +36,10 @@ Route::middleware('guest')->group(function () {
 
     Route::get('register', [RegisterController::class, 'create'])->name('register');
     Route::post('register', [RegisterController::class, 'store']);
+
+    // Parents sign in with their child's birth-certificate ID.
+    Route::get('parent-login', [ParentLoginController::class, 'create'])->name('parent.login');
+    Route::post('parent-login', [ParentLoginController::class, 'store'])->name('parent.login.store');
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])->name('password.request');
     Route::post('forgot-password', [PasswordResetLinkController::class, 'store'])->name('password.email');
@@ -101,6 +106,18 @@ Route::middleware('auth')->group(function () {
             ->middleware('permission:'.Permissions::REPORTS_COMPILE)
             ->name('compile');
 
+        Route::post('approve-all', [ReportController::class, 'approveAll'])
+            ->middleware('permission:'.Permissions::REPORTS_APPROVE)
+            ->name('approve-all');
+
+        Route::post('publish-all', [ReportController::class, 'publishAll'])
+            ->middleware('permission:'.Permissions::REPORTS_PUBLISH)
+            ->name('publish-all');
+
+        Route::post('{report}/remarks', [ReportController::class, 'remarks'])
+            ->middleware('permission:'.Permissions::MARKS_ENTER.'|'.Permissions::REPORTS_APPROVE)
+            ->name('remarks');
+
         Route::post('{report}/approve', [ReportController::class, 'approve'])
             ->middleware('permission:'.Permissions::REPORTS_APPROVE)
             ->name('approve');
@@ -132,6 +149,7 @@ Route::middleware('auth')->group(function () {
     // Parent portal: guardians download published reports for their children.
     Route::middleware('permission:'.Permissions::PORTAL_REPORTS_VIEW)->prefix('portal')->name('portal.')->group(function () {
         Route::get('/', [PortalController::class, 'index'])->name('index');
+        Route::get('reports/{report}', [PortalController::class, 'show'])->name('reports.show');
         Route::get('reports/{report}/pdf', [PortalController::class, 'pdf'])->name('reports.pdf');
     });
 

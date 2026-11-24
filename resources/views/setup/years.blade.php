@@ -35,7 +35,7 @@
             </div>
             <label class="flex items-center gap-2 text-sm">
                 <input type="hidden" name="is_active" value="0">
-                <input type="checkbox" name="is_active" value="1" class="h-4 w-4 accent-[#0369a1]" @checked(old('is_active', $editing?->is_active ?? false))>
+                <input type="checkbox" name="is_active" value="1" class="h-4 w-4 accent-[#1e3a8a]" @checked(old('is_active', $editing?->is_active ?? false))>
                 Set as the active year
             </label>
 

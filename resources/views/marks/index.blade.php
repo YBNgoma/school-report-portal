@@ -3,7 +3,7 @@
 @section('title', 'Mark entry')
 
 @section('content')
-<p class="page-lead">Choose a term and one of your subject assignments, then enter each student's score (0–100).</p>
+<p class="page-lead">Choose a term and one of your subject assignments, then enter each student's score (0–100) and an optional subject comment for the report card.</p>
 
 <form method="GET" action="{{ route('marks.index') }}" class="paper-card mb-8 grid gap-4 p-6 sm:grid-cols-3">
     <div>
@@ -37,6 +37,7 @@
                         <th>Student</th>
                         <th>Admission no.</th>
                         <th>Score (0–100)</th>
+                        <th>Subject comment</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -50,9 +51,16 @@
                                     @disabled(! $canEnter)
                                     class="field w-28">
                             </td>
+                            <td>
+                                <input type="text" name="comments[{{ $student->id }}]" maxlength="500"
+                                    placeholder="Optional — shown on the report card"
+                                    value="{{ old('comments.'.$student->id, $marks->get($student->id)?->teacher_comment) }}"
+                                    @disabled(! $canEnter)
+                                    class="field w-full min-w-52">
+                            </td>
                         </tr>
                     @empty
-                        <tr><td colspan="3" class="py-4 text-[#5a7085]">No students are enrolled in this class yet.</td></tr>
+                        <tr><td colspan="4" class="py-4 text-[#5a7085]">No students are enrolled in this class yet.</td></tr>
                     @endforelse
                 </tbody>
             </table>

@@ -26,8 +26,8 @@ class DatabaseSeeder extends Seeder
 
     private function seedDemo(): void
     {
-        $this->call(SetupDemoSeeder::class);
-
+        // Users first: SetupDemoSeeder links classes/assignments to the
+        // demo teacher, so it must exist before that seeder runs.
         User::firstOrCreate(
             ['email' => 'admin@example.com'],
             ['name' => 'Admin User', 'password' => 'password'],
@@ -47,5 +47,7 @@ class DatabaseSeeder extends Seeder
             ['email' => 'student@example.com'],
             ['name' => 'Student User', 'password' => 'password'],
         )->assignRole('student');
+
+        $this->call(SetupDemoSeeder::class);
     }
 }

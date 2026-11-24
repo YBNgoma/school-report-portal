@@ -93,6 +93,60 @@ class PortalTest extends TestCase
 
         $this->actingAs($teacher)->get('/portal')->assertForbidden();
         $this->actingAs($teacher)->get("/portal/reports/{$report->id}/pdf")->assertForbidden();
+        $this->actingAs($teacher)->get("/portal/reports/{$report->id}")->assertForbidden();
+    }
+
+    public function test_index_groups_by_child_with_attendance_and_trend(): void
+    {
+        $first = $this->report($this->child, Report::PUBLISHED);
+        $first->update(['average' => 70]);
+        $secondTerm = Term::factory()->forYear($this->term->academicYear, 'Term 2')->create();
+        $second = Report::create([
+            'student_id' => $this->child->id,
+            'term_id' => $secondTerm->id,
+            'status' => Report::PUBLISHED,
+            'average' => 75,
+        ]);
+        \App\Models\Attendance::create([
+            'student_id' => $this->child->id,
+            'term_id' => $secondTerm->id,
+            'days_present' => 58,
+            'days_total' => 60,
+        ]);
+
+        $response = $this->actingAs($this->guardianUser)->get('/portal');
+
+        $response->assertOk();
+        $response->assertSee($this->child->name);
+        $response->assertSee('58/60');
+        $response->assertSee('+5');
+        $response->assertSee(route('portal.reports.show', $second));
+    }
+
+    public function test_guardian_can_open_printable_summary(): void
+    {
+        $report = $this->report($this->child, Report::PUBLISHED);
+
+        $response = $this->actingAs($this->guardianUser)->get("/portal/reports/{$report->id}");
+
+        $response->assertOk();
+        $response->assertSee('1 of 2');
+        $response->assertSee('Good');
+        $response->assertSee('Print');
+    }
+
+    public function test_guardian_cannot_open_another_childs_summary(): void
+    {
+        $report = $this->report($this->otherChild, Report::PUBLISHED);
+
+        $this->actingAs($this->guardianUser)->get("/portal/reports/{$report->id}")->assertNotFound();
+    }
+
+    public function test_guardian_cannot_open_an_unpublished_summary(): void
+    {
+        $report = $this->report($this->child, Report::APPROVED);
+
+        $this->actingAs($this->guardianUser)->get("/portal/reports/{$report->id}")->assertNotFound();
     }
 
     private function report(Student $student, string $status): Report

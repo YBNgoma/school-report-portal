@@ -77,6 +77,15 @@ class StudentController extends Controller
 
         return $request->validate([
             'admission_number' => ['required', 'string', 'max:50', Rule::unique('students')->ignore($student)],
+            'birth_certificate_number' => [
+                'nullable',
+                'string',
+                'max:20',
+                // Document layout: two digits, dash, seven digits, any letter
+                // or digit, two digits — e.g. 00-0000000X00.
+                'regex:/^[0-9]{2}-[0-9]{7}[A-Za-z0-9][0-9]{2}$/',
+                Rule::unique('students')->ignore($student),
+            ],
             'name' => ['required', 'string', 'max:100'],
             'date_of_birth' => ['nullable', 'date', 'before:today'],
             'school_class_id' => [
@@ -85,6 +94,10 @@ class StudentController extends Controller
             ],
             'guardian_ids' => ['nullable', 'array'],
             'guardian_ids.*' => ['integer', 'exists:guardians,id'],
+        ], [
+            'birth_certificate_number.regex' => __(
+                'The birth-certificate ID must look like 12-3456789A99 (two digits, a dash, seven digits, any letter or digit, two digits).',
+            ),
         ]);
     }
 
