@@ -69,11 +69,14 @@
     <div class="paper-card overflow-x-auto p-6">
         @can(\App\Support\Permissions::IMPORT_EXPORT)
             <div class="mb-4 flex flex-wrap items-center justify-between gap-4 text-sm">
-                <a href="{{ route('students.export') }}" class="link">Export CSV</a>
-                <form method="POST" action="{{ route('students.import') }}" enctype="multipart/form-data" class="flex items-center gap-2">
+                <span class="flex gap-4">
+                    <a href="{{ route('people.export', ['kind' => 'students']) }}" class="link">Export CSV</a>
+                    <a href="{{ route('people.export', ['kind' => 'students', 'format' => 'xlsx']) }}" class="link">Export Excel</a>
+                </span>
+                <form method="POST" action="{{ route('people.import.preview', 'students') }}" enctype="multipart/form-data" class="flex items-center gap-2">
                     @csrf
-                    <input type="file" name="file" accept=".csv,text/csv" required class="field">
-                    <button type="submit" class="btn btn-ghost whitespace-nowrap">Import CSV</button>
+                    <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required class="field">
+                    <button type="submit" class="btn btn-ghost whitespace-nowrap">Import</button>
                 </form>
             </div>
             @error('file')<p class="err mb-4">{{ $message }}</p>@enderror

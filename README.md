@@ -56,6 +56,23 @@ docker compose exec -T app composer test:docker
 
 Use this command rather than `php artisan test` inside the container. The Docker environment variables would otherwise override the test database settings in `phpunit.xml`.
 
+## Import and export
+
+The students, guardians and users pages each have an "Import" button (admins and anyone with the
+import-export permission). Upload a CSV or Excel (.xlsx) file; nothing is written until you check the
+preview page and press "Save N rows". Problem rows are listed with their row numbers and the reason,
+and they are not saved. Rows for someone the school already has are updated, not duplicated
+(students by admission number, guardians by phone, teachers by email). The same pages offer
+"Export CSV" and "Export Excel" downloads.
+
+Column layouts (the first row of the file must be the column names):
+- students: `admission_number, name, date_of_birth, birth_certificate_number` (date of birth and
+  birth certificate ID are optional)
+- guardians: `name, phone, email, admission_number, relationship` (everything except the name is
+  optional; the admission number links a child)
+- teachers: `name, email, subjects` (subjects is a comma-separated list of subject names or codes;
+  a temporary password is generated unless the teacher already has an account)
+
 ## Backups
 
 The app runs `php artisan backup:database` every day, using `pg_dump`. Dumps go to `storage/app/backups` and are pruned after `BACKUP_KEEP_DAYS` (default 14). Restore one with `pg_restore`. Dumps stay on the server, so copy them off it yourself.

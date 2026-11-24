@@ -41,6 +41,21 @@
     </div>
 
     <div class="paper-card overflow-x-auto p-6">
+        @can(\App\Support\Permissions::IMPORT_EXPORT)
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-4 text-sm">
+                <span class="flex gap-4">
+                    <a href="{{ route('people.export', ['kind' => 'guardians']) }}" class="link">Export CSV</a>
+                    <a href="{{ route('people.export', ['kind' => 'guardians', 'format' => 'xlsx']) }}" class="link">Export Excel</a>
+                </span>
+                <form method="POST" action="{{ route('people.import.preview', 'guardians') }}" enctype="multipart/form-data" class="flex items-center gap-2">
+                    @csrf
+                    <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required class="field">
+                    <button type="submit" class="btn btn-ghost whitespace-nowrap">Import</button>
+                </form>
+            </div>
+            @error('file')<p class="err mb-4">{{ $message }}</p>@enderror
+        @endcan
+
         <table class="tbl">
             <thead>
                 <tr>

@@ -10,10 +10,10 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\MarkController;
 use App\Http\Controllers\PortalController;
+use App\Http\Controllers\PeopleTransferController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportTemplateController;
 use App\Http\Controllers\StudentController;
-use App\Http\Controllers\StudentTransferController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Setup\AcademicYearController;
 use App\Http\Controllers\Setup\AssignmentController;
@@ -77,8 +77,15 @@ Route::middleware('auth')->group(function () {
         });
 
         Route::middleware('permission:'.Permissions::IMPORT_EXPORT)->group(function () {
-            Route::get('students/export', [StudentTransferController::class, 'export'])->name('students.export');
-            Route::post('students/import', [StudentTransferController::class, 'import'])->name('students.import');
+            Route::post('people/{kind}/import', [PeopleTransferController::class, 'preview'])
+                ->whereIn('kind', ['students', 'guardians', 'teachers'])
+                ->name('people.import.preview');
+            Route::get('people/import/{token}', [PeopleTransferController::class, 'show'])->name('people.import.show');
+            Route::post('people/import/{token}/commit', [PeopleTransferController::class, 'commit'])->name('people.import.commit');
+            Route::get('people/{kind}/export/{format?}', [PeopleTransferController::class, 'export'])
+                ->whereIn('kind', ['students', 'guardians', 'teachers'])
+                ->whereIn('format', ['csv', 'xlsx'])
+                ->name('people.export');
         });
     });
 
