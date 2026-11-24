@@ -136,6 +136,14 @@ Route::middleware('auth')->group(function () {
         Route::get('{report}/pdf', [ReportController::class, 'pdf'])
             ->middleware('permission:'.Permissions::REPORTS_COMPILE.'|'.Permissions::REPORTS_APPROVE.'|'.Permissions::REPORTS_PUBLISH)
             ->name('pdf');
+
+        Route::post('bulk-pdf', [ReportController::class, 'requestBulkPdf'])
+            ->middleware('permission:'.Permissions::REPORTS_COMPILE)
+            ->name('bulk.request');
+
+        Route::get('bulk/{batch}', [ReportController::class, 'downloadBulkPdf'])
+            ->middleware('permission:'.Permissions::REPORTS_COMPILE)
+            ->name('bulk.download');
     });
 
     // Attendance per term: admins and class teachers (checked in the controller).

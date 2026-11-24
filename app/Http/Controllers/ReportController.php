@@ -2,18 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Jobs\GenerateClassReportsPdf;
 use App\Models\Attendance;
 use App\Models\AuditLog;
-use App\Models\Assignment;
 use App\Models\Mark;
 use App\Models\Report;
-use App\Models\ReportTemplate;
+use App\Models\ReportBatch;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\Term;
+use App\Services\ReportPdfService;
 use App\Support\Roles;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class ReportController extends Controller
 {
@@ -42,6 +45,12 @@ class ReportController extends Controller
             'attendanceClasses' => $attendanceClasses,
             'attendance' => $term
                 ? Attendance::where('term_id', $term->id)->get()->keyBy('student_id')
+                : collect(),
+            'reportBatches' => $term
+                ? ReportBatch::with('schoolClass')->where('term_id', $term->id)
+                    ->where('user_id', $user->id)
+                    ->latest()
+                    ->get()
                 : collect(),
         ]);
     }
@@ -110,52 +119,62 @@ class ReportController extends Controller
      */
     public function pdf(Report $report)
     {
-        $report->load(['student.schoolClass.classTeacher', 'term.academicYear']);
+        $payload = app(ReportPdfService::class)->payload($report);
 
-        $student = $report->student;
-        $class = $student->schoolClass;            $subjects = $class
-            ? Assignment::with(['subject', 'teacher'])
-                ->where('school_class_id', $class->id)
-                ->get()
-                ->sortBy('subject.name')
-                ->map(function (Assignment $assignment) use ($student, $report) {
-                    $mark = Mark::where('student_id', $student->id)
-                        ->where('term_id', $report->term_id)
-                        ->where('assignment_id', $assignment->id)
-                        ->first(['score', 'teacher_comment']);
+        $pdf = Pdf::loadView('reports.pdf', $payload)->setPaper('a4');
 
-                    $score = $mark?->score;
+        return $pdf->download('report-'.$payload['student']->admission_number.'-term-'.$report->term_id.'.pdf');
+    }
 
-                    return [
-                        'name' => $assignment->subject->name,
-                        'code' => $assignment->subject->code,
-                        'teacher' => $assignment->teacher?->name,
-                        'score' => $score,
-                        'comment' => $mark?->teacher_comment
-                            ?: ($score === null ? null : self::commentFor((float) $score)),
-                    ];
-                })
-                ->values()
-            : collect();
+    /**
+     * Queue "download all reports for one class" as a single PDF. Allowed
+     * for admins and the class's own class teacher, like attendance.
+     */
+    public function requestBulkPdf(Request $request)
+    {
+        $data = $request->validate([
+            'term_id' => ['required', 'exists:terms,id'],
+            'school_class_id' => ['required', 'exists:school_classes,id'],
+        ]);
 
-        [$position, $classSize] = self::positionFor($student, $report->term);
+        $class = SchoolClass::findOrFail($data['school_class_id']);
+        abort_unless(
+            $request->user()->hasRole(Roles::ADMIN) || $class->class_teacher_id === $request->user()->id,
+            403,
+        );
 
-        $pdf = Pdf::loadView('reports.pdf', [
-            'report' => $report,
-            'student' => $student,
-            'class' => $class,
-            'term' => $report->term,
-            'year' => $report->term->academicYear,
-            'subjects' => $subjects,
-            'preparedBy' => $class?->classTeacher?->name,
-            'attendance' => $student->attendances()->where('term_id', $report->term_id)->first(),
-            'sections' => collect(ReportTemplate::current()->sections ?? []),
-            'date' => ($report->compiled_at ?? now())->format('j F Y'),
-            'position' => $position,
-            'classSize' => $classSize,
-        ])->setPaper('a4');
+        $batch = ReportBatch::create([
+            'user_id' => $request->user()->id,
+            'term_id' => $data['term_id'],
+            'school_class_id' => $class->id,
+            'status' => ReportBatch::STATUS_QUEUED,
+        ]);
 
-        return $pdf->download('report-'.$student->admission_number.'-term-'.$report->term_id.'.pdf');
+        AuditLog::record('report.bulk_requested', "Requested all reports for {$class->name} as one PDF", $batch);
+
+        GenerateClassReportsPdf::dispatch($batch->id, (int) $data['term_id'], (int) $class->id, $request->user()->id);
+
+        return redirect()
+            ->route('reports.index', ['term' => $data['term_id']])
+            ->with('status', __(
+                'Preparing the PDF for :class. A notification appears here when it is ready.',
+                ['class' => $class->name],
+            ));
+    }
+
+    /**
+     * Download a finished bulk PDF; only its requester (or an admin) may.
+     */
+    public function downloadBulkPdf(ReportBatch $batch)
+    {
+        $user = request()->user();
+        abort_unless($user->id === $batch->user_id || $user->hasRole(Roles::ADMIN), 403);
+        abort_unless($batch->status === ReportBatch::STATUS_READY && $batch->file_path, 404);
+
+        return Storage::disk('local')->download(
+            $batch->file_path,
+            sprintf('reports-%s-%s.pdf', Str::slug($batch->schoolClass->name), $batch->term_id),
+        );
     }
 
     /**

@@ -41,6 +41,53 @@
         @endcan
     </div>
 
+    <div class="paper-card mb-6 p-6">
+        <p class="card-title">Download all reports for one class (PDF)</p>
+        <p class="mb-4 text-sm text-[#5a7085]">One PDF per class, one page per student, prepared in the background. You will see it appear under "Your PDFs" — usually within a minute.</p>
+        <div class="flex flex-wrap gap-3">
+            @forelse ($attendanceClasses as $class)
+                <form class="inline-flex" method="POST" action="{{ route('reports.bulk.request') }}">
+                    @csrf
+                    <input type="hidden" name="term_id" value="{{ $selectedTerm->id }}">
+                    <input type="hidden" name="school_class_id" value="{{ $class->id }}">
+                    <button type="submit" class="btn btn-ghost">{{ $class->name }}</button>
+                </form>
+            @empty
+                <p class="text-sm text-[#5a7085]">No classes to choose from yet.</p>
+            @endforelse
+        </div>
+    </div>
+
+    @if ($reportBatches->isNotEmpty())
+        <div class="paper-card mb-6 p-6">
+            <p class="card-title">Your PDFs</p>
+            <table class="tbl">
+                <thead><tr><th>Class</th><th>Status</th><th></th></tr></thead>
+                <tbody>
+                    @foreach ($reportBatches as $batch)
+                        <tr>
+                            <td>{{ $batch->schoolClass->name }}</td>
+                            <td>
+                                @if ($batch->status === \App\Models\ReportBatch::STATUS_READY)
+                                    <span class="badge">Ready</span>
+                                @elseif ($batch->status === \App\Models\ReportBatch::STATUS_FAILED)
+                                    <span class="badge">Failed — please try again</span>
+                                @else
+                                    <span class="badge">Preparing…</span>
+                                @endif
+                            </td>
+                            <td class="text-right whitespace-nowrap">
+                                @if ($batch->status === \App\Models\ReportBatch::STATUS_READY)
+                                    <a href="{{ route('reports.bulk.download', $batch) }}" class="link">Download</a>
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    @endif
+
     @if ($errors->has('status'))
         <p class="err mb-4">{{ $errors->first('status') }}</p>
     @endif
