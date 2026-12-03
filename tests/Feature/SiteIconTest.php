@@ -14,4 +14,10 @@ class SiteIconTest extends TestCase
             $this->assertGreaterThan(0, filesize(public_path($file)), $file);
         }
     }
+
+    public function test_school_motto_shows_on_the_public_pages(): void
+    {
+        $this->get('/')->assertOk()->assertSee('We can do it.');
+        $this->get('/login')->assertOk()->assertSee('We can do it.');
+    }
 }

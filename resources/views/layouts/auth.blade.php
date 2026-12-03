@@ -19,6 +19,7 @@
                     <img src="{{ asset('images/school-logo.png') }}" alt="David Livingstone Memorial High School" class="h-12 w-auto" />
                     <span class="font-display text-lg">School Report Portal</span>
                 </a>
+                <p class="mt-2 text-sm font-semibold italic text-[#1e3a8a]">We can do it.</p>
                 <p class="font-display mt-10 text-4xl leading-tight">Every mark, every term, in one place.</p>
                 <p class="mt-4 max-w-sm text-[#4b6478]">Sign in to record marks, compile reports and share them with parents.</p>
             </div>

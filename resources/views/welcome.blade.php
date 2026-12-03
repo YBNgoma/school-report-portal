@@ -15,7 +15,7 @@
         <div class="mx-auto flex min-h-screen max-w-5xl flex-col px-6 py-8">
             <header class="flex items-center gap-3">
                 <img src="{{ asset('images/school-logo.png') }}" alt="David Livingstone Memorial High School" class="h-9 w-auto" />
-                <span class="font-display text-lg">School Report Portal</span>
+                <span class="font-display text-lg">School Report Portal <em class="ml-2 text-sm font-normal text-[#1e3a8a]">&mdash; We can do it.</em></span>
 
                 <nav class="ml-auto flex items-center gap-3 text-sm">
                     @auth

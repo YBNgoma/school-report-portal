@@ -29,6 +29,7 @@
             </td>
             <td>
                 <div class="school">DAVID LIVINGSTONE MEMORIAL HIGH SCHOOL</div>
+                <div class="motto">We can do it.</div>
             </td>
             <td style="width: 190px">
                 <div class="term-pill">{{ $term->name }} &middot; {{ $year->name }}</div>
