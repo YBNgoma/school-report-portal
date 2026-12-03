@@ -93,7 +93,15 @@ docker compose -f docker-compose.prod.yml exec app php artisan migrate --force
 docker compose -f docker-compose.prod.yml up -d nginx queue scheduler
 ```
 
-Do **not** run `db:seed` in production. `DatabaseSeeder` skips demo accounts when
+Create the roles and permissions (required before the first administrator; this
+seeder creates no accounts):
+
+```bash
+docker compose -f docker-compose.prod.yml exec app \
+  php artisan db:seed --class=RolesAndPermissionsSeeder --force
+```
+
+Do **not** run the full `db:seed` in production. `DatabaseSeeder` skips demo accounts when
 `APP_ENV=production`, but the only accounts you want are the ones you create.
 
 ## 5. Create the first administrator
