@@ -42,8 +42,8 @@
     </div>
 
     <div class="paper-card mb-6 p-6">
-        <p class="card-title">Download all reports for one class (PDF)</p>
-        <p class="mb-4 text-sm text-[#5a7085]">One PDF per class, one page per student, prepared in the background. You will see it appear under "Your PDFs" — usually within a minute.</p>
+        <p class="card-title">Download all reports for one class (ZIP)</p>
+        <p class="mb-4 text-sm text-[#5a7085]">A ZIP with one PDF per student (cover, notice and one-page report), prepared in the background. You will see it appear under "Your PDFs" — usually within a minute.</p>
         <div class="flex flex-wrap gap-3">
             @forelse ($attendanceClasses as $class)
                 <form class="inline-flex" method="POST" action="{{ route('reports.bulk.request') }}">

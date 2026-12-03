@@ -13,10 +13,13 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use ZipArchive;
 
 /**
  * Renders every compiled/approved/published report for one class and term
- * into a single PDF (one page per student) and alerts the requester.
+ * into a ZIP holding one PDF per student and alerts the requester.
  */
 class GenerateClassReportsPdf implements ShouldQueue
 {
@@ -33,7 +36,7 @@ class GenerateClassReportsPdf implements ShouldQueue
     {
         $batch = ReportBatch::with(['user', 'schoolClass', 'term'])->findOrFail($this->reportBatchId);
 
-        $cards = Student::where('school_class_id', $this->classId)
+        $reports = Student::where('school_class_id', $this->classId)
             ->orderBy('name')
             ->get()
             ->map(fn (Student $student) => Report::where('student_id', $student->id)
@@ -41,19 +44,30 @@ class GenerateClassReportsPdf implements ShouldQueue
                 ->whereIn('status', [Report::COMPILED, Report::APPROVED, Report::PUBLISHED])
                 ->first())
             ->filter()
-            ->map(fn (Report $report) => $pdfService->payload($report))
             ->values();
 
-        if ($cards->isEmpty()) {
+        if ($reports->isEmpty()) {
             $batch->update(['status' => ReportBatch::STATUS_FAILED]);
 
             return;
         }
 
-        $pdf = Pdf::setPaper('a4')->loadView('reports.bulk-pdf', ['cards' => $cards->all()]);
+        $path = 'report-batches/report-batch-'.$batch->id.'-'.now()->format('YmdHis').'.zip';
+        Storage::disk('local')->makeDirectory('report-batches');
+        $zipPath = Storage::disk('local')->path($path);
 
-        $path = 'report-batches/report-batch-'.$batch->id.'-'.now()->format('YmdHis').'.pdf';
-        Storage::disk('local')->put($path, $pdf->output());
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException("Could not create ZIP at {$zipPath}");
+        }
+
+        foreach ($reports as $report) {
+            $payload = $pdfService->payload($report);
+            $name = Str::slug($payload['student']->name).'-'.$payload['student']->admission_number.'.pdf';
+            $zip->addFromString($name, Pdf::setPaper('a4')->loadView('reports.pdf', $payload)->output());
+        }
+
+        $zip->close();
 
         $batch->update(['status' => ReportBatch::STATUS_READY, 'file_path' => $path]);
 

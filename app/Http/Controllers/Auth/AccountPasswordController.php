@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\View\View;
+
+/** Lets any signed-in user (notably parents on the default password) pick a new password. */
+class AccountPasswordController extends Controller
+{
+    public function edit(): View
+    {
+        return view('auth.change-password');
+    }
+
+    public function update(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'string', 'min:8', 'confirmed', 'different:current_password', 'not_in:'.ParentLoginController::DEFAULT_PASSWORD],
+        ]);
+
+        $request->user()->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        AuditLog::record('account.password_changed', 'User changed their own password');
+
+        return back()->with('status', __('Password changed.'));
+    }
+}

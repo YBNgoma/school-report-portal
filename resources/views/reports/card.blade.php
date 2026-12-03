@@ -11,13 +11,14 @@
     $attPct = ($attendance && $attendance->days_total) ? round($attendance->days_present / $attendance->days_total * 100) : null;
     $band = fn ($v) => $v === null ? '—' : ($v >= 85 ? 'Outstanding' : ($v >= 75 ? 'Very Good' : ($v >= 60 ? 'Good' : 'Needs Improvement')));
     $barColor = fn ($v) => $v === null ? '#c3cad9' : ($v >= 85 ? '#1e7e34' : ($v >= 75 ? '#14286b' : ($v >= 60 ? '#c9a227' : '#d62b2b')));
-    $overallRemark = $avg === null
-        ? 'No marks have been recorded for this term yet.'
-        : ($avg >= 85 ? 'Exceptional term. Keep setting the standard.'
-        : ($avg >= 75 ? 'Commendable effort and understanding throughout. This learner is close to outstanding — keep pushing.'
-        : ($avg >= 60 ? 'Satisfactory progress with room to grow. Focused revision will lift the next term.'
-        : 'The learner needs structured support and consistent practice to improve next term.')));
+    $overallRemark = \App\Support\ReportComments::forAverage($avg === null ? null : (float) $avg, 'teacher', (int) $student->id);
+    $headRemark = \App\Support\ReportComments::forAverage($avg === null ? null : (float) $avg, 'head', (int) $student->id);
+    $imgData = fn ($f) => is_file(public_path("images/$f")) ? 'data:image/png;base64,'.base64_encode(file_get_contents(public_path("images/$f"))) : null;
+    $stamp = $imgData('school-stamp.png');
+    $headSignature = $imgData('head-signature.png');
+    $density = $subjects->count() > 10 ? 'd3' : ($subjects->count() > 6 ? 'd2' : 'd1');
 @endphp
+<div class="card {{ $density }}">
 
     <table class="brand-bar">
         <tr>
@@ -28,7 +29,6 @@
             </td>
             <td>
                 <div class="school">DAVID LIVINGSTONE MEMORIAL HIGH SCHOOL</div>
-                <div class="motto">School Report Portal &mdash; Knowledge, Character, Service</div>
             </td>
             <td style="width: 190px">
                 <div class="term-pill">{{ $term->name }} &middot; {{ $year->name }}</div>
@@ -36,8 +36,7 @@
         </tr>
     </table>
 
-    <div class="title">Progress Report</div>
-    <div class="subtitle">Official term report card &middot; generated {{ $date }}</div>
+    <div class="title">Report Card &middot; {{ $term->name }}</div>
 
     @if ($sections->contains('student_details'))
     <table class="info">
@@ -162,16 +161,10 @@
     <div class="section">Grading key</div>
     <table class="marks">
         <thead>
-            <tr>
-                <th style="width: 50%">Band</th>
-                <th style="width: 50%">Mark range</th>
-            </tr>
+            <tr><th>Outstanding</th><th>Very Good</th><th>Good</th><th>Needs Improvement</th></tr>
         </thead>
         <tbody>
-            <tr><td><span class="band" style="background: #eef1f7; color: #14286b;">Outstanding</span></td><td class="score">85 – 100%</td></tr>
-            <tr><td><span class="band" style="background: #eef1f7; color: #14286b;">Very Good</span></td><td class="score">75 – 84%</td></tr>
-            <tr><td><span class="band" style="background: #eef1f7; color: #14286b;">Good</span></td><td class="score">60 – 74%</td></tr>
-            <tr><td><span class="band" style="background: #eef1f7; color: #14286b;">Needs Improvement</span></td><td class="score">0 – 59%</td></tr>
+            <tr><td class="score">85 – 100%</td><td class="score">75 – 84%</td><td class="score">60 – 74%</td><td class="score">0 – 59%</td></tr>
         </tbody>
     </table>
     @endif
@@ -195,8 +188,12 @@
             <td style="width: {{ $sections->contains('class_teacher_remarks') ? '50%' : '100%' }}">
                 <div class="remark-box">
                     <div class="remark-title">Principal&rsquo;s remarks</div>
-                    <div class="remark-body">{{ $report->principal_comment ?? ($avg !== null && $avg >= 75 ? 'Very good progress. This learner is well placed to achieve even more next term.' : ($avg !== null && $avg >= 60 ? 'Steady work this term. Consistency in every subject will bring the next breakthrough.' : 'Every learner can improve — we invite parents to partner with us for targeted support next term.')) }}</div>
-                    <div class="sign">The Principal</div>
+                    <div class="remark-body">{{ $report->principal_comment ?? $headRemark }}</div>
+                    <div class="signoff">
+                        @if ($headSignature)<img src="{{ $headSignature }}" class="head-sig" alt="">@else<div class="sig-line"></div>@endif
+                        @if ($stamp)<img src="{{ $stamp }}" class="stamp" alt="School stamp">@endif
+                    </div>
+                    <div class="sign">Head Teacher&rsquo;s signature &amp; school stamp</div>
                 </div>
             </td>
             @endif
@@ -208,3 +205,4 @@
         David Livingstone Memorial High School &middot; School Report Portal &mdash; Term progress report<br>
         {{ $class?->name ?? 'Class' }} &middot; {{ $term->name }} {{ $year->name }} &middot; {{ $date }}
     </div>
+</div>

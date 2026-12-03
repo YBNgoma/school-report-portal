@@ -127,7 +127,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Queue "download all reports for one class" as a single PDF. Allowed
+     * Queue "download all reports for one class" as a ZIP of per-student PDFs. Allowed
      * for admins and the class's own class teacher, like attendance.
      */
     public function requestBulkPdf(Request $request)
@@ -150,7 +150,7 @@ class ReportController extends Controller
             'status' => ReportBatch::STATUS_QUEUED,
         ]);
 
-        AuditLog::record('report.bulk_requested', "Requested all reports for {$class->name} as one PDF", $batch);
+        AuditLog::record('report.bulk_requested', "Requested all reports for {$class->name} as a ZIP", $batch);
 
         GenerateClassReportsPdf::dispatch($batch->id, (int) $data['term_id'], (int) $class->id, $request->user()->id);
 
@@ -173,7 +173,7 @@ class ReportController extends Controller
 
         return Storage::disk('local')->download(
             $batch->file_path,
-            sprintf('reports-%s-%s.pdf', Str::slug($batch->schoolClass->name), $batch->term_id),
+            sprintf('reports-%s-%s.zip', Str::slug($batch->schoolClass->name), $batch->term_id),
         );
     }
 

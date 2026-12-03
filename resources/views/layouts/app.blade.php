@@ -81,6 +81,7 @@
 
                 <div class="border-t border-white/10 p-4">
                     <p class="sidebar-label truncate text-sm font-semibold">{{ auth()->user()->name }}</p>
+                    <a href="{{ route('account.password.edit') }}" class="mt-1 block text-xs text-white/60 underline underline-offset-4 hover:text-white">Change password</a>
                     <form method="POST" action="{{ route('logout') }}" class="mt-2">
                         @csrf
                         <button type="submit" class="text-xs text-white/60 underline underline-offset-4 hover:text-white">Sign out</button>

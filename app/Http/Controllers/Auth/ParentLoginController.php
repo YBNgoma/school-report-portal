@@ -26,6 +26,9 @@ use Illuminate\View\View;
  */
 class ParentLoginController extends Controller
 {
+    /** Initial password for every parent account; parents change it after signing in. */
+    public const DEFAULT_PASSWORD = '12345678';
+
     public function create(): View
     {
         return view('auth.parent-login');
@@ -68,9 +71,11 @@ class ParentLoginController extends Controller
             $event = 'guardian.parent_login';
             $message = "Parent signed in for {$student->name} via birth-certificate ID {$student->birth_certificate_number}";
         } else {
-            $request->validate([
-                'password' => ['required', 'string', 'min:8', 'confirmed'],
-            ]);
+            if ($validated['password'] !== self::DEFAULT_PASSWORD) {
+                $request->validate([
+                    'password' => ['required', 'string', 'min:8', 'confirmed'],
+                ]);
+            }
 
             $guardian = $this->provisionGuardianFor($student, $validated['password']);
             $event = 'guardian.parent_login_provisioned';

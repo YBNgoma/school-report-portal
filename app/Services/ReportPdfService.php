@@ -44,6 +44,7 @@ class ReportPdfService
                             ?: ($score === null ? null : ReportController::commentFor((float) $score)),
                     ];
                 })
+                ->filter(fn (array $subject) => $subject['score'] !== null)
                 ->values()
             : collect();
 

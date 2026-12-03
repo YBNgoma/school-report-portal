@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Assignment;
 use App\Models\Mark;
+use App\Models\SchoolClass;
 use App\Models\Term;
+use App\Support\Permissions;
+use App\Support\Roles;
 use Illuminate\Http\Request;
 
 class MarkController extends Controller
@@ -34,11 +37,14 @@ class MarkController extends Controller
         return view('marks.index', [
             'terms' => Term::with('academicYear')->orderBy('id')->get(),
             'assignments' => $this->assignmentsFor($request)->with(['schoolClass.academicYear', 'subject'])->get(),
+            'classes' => $request->user()->can(Permissions::IMPORT_EXPORT)
+                ? SchoolClass::with('academicYear')->orderBy('name')->get()
+                : collect(),
             'selectedTerm' => $term,
             'selectedAssignment' => $assignment,
             'students' => $students,
             'marks' => $marks,
-            'canEnter' => $request->user()->can(\App\Support\Permissions::MARKS_ENTER),
+            'canEnter' => $request->user()->can(Permissions::MARKS_ENTER),
         ]);
     }
 
@@ -91,7 +97,7 @@ class MarkController extends Controller
     {
         $query = Assignment::with('schoolClass')->whereKey($assignmentId);
 
-        if (! $request->user()->hasRole(\App\Support\Roles::ADMIN)) {
+        if (! $request->user()->hasRole(Roles::ADMIN)) {
             $query->where('teacher_id', $request->user()->id);
         }
 
@@ -102,7 +108,7 @@ class MarkController extends Controller
     {
         $query = Assignment::query()->orderBy('id');
 
-        if (! $request->user()->hasRole(\App\Support\Roles::ADMIN)) {
+        if (! $request->user()->hasRole(Roles::ADMIN)) {
             $query->where('teacher_id', $request->user()->id);
         }
 

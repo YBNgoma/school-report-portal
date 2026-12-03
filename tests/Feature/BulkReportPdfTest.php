@@ -70,7 +70,7 @@ class BulkReportPdfTest extends TestCase
         $this->actingAs($this->teacher)->post('/reports/compile', ['term_id' => $this->term->id]);
     }
 
-    public function test_the_job_combines_the_class_reports_into_one_file_and_notifies(): void
+    public function test_the_job_zips_one_pdf_per_student_and_notifies(): void
     {
         $batch = ReportBatch::create([
             'user_id' => $this->admin->id,
@@ -87,7 +87,13 @@ class BulkReportPdfTest extends TestCase
         $this->assertSame(ReportBatch::STATUS_READY, $batch->status);
         $this->assertNotNull($batch->file_path);
         $this->assertTrue(Storage::disk('local')->exists($batch->file_path));
-        $this->assertStringContainsString('%PDF', Storage::disk('local')->get($batch->file_path));
+        $this->assertStringEndsWith('.zip', $batch->file_path);
+
+        $zip = new \ZipArchive;
+        $zip->open(Storage::disk('local')->path($batch->file_path));
+        $this->assertSame(1, $zip->numFiles);
+        $this->assertStringContainsString('%PDF', $zip->getFromIndex(0));
+        $zip->close();
 
         $this->assertSame(1, $this->admin->unreadNotifications()->count());
         $this->assertDatabaseHas('notifications', [

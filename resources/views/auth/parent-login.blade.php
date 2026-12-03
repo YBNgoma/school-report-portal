@@ -2,7 +2,7 @@
 
 @section('title', 'Parent Sign In')
 @section('heading', 'Parent Sign In')
-@section('subheading', "Enter the birth-certificate ID of your child, exactly as the school recorded it, plus your password. First-time parents choose a password below." )
+@section('subheading', "Enter the birth-certificate ID of your child, exactly as the school recorded it, plus your password. The password for a first sign-in is 12345678; you can change it afterwards from the menu." )
 
 @section('content')
 <form method="POST" action="{{ route('parent.login.store') }}" class="space-y-4">
@@ -28,7 +28,7 @@
     <div>
         <label for="password_confirmation" class="lbl">Confirm password</label>
         <input id="password_confirmation" type="password" name="password_confirmation" autocomplete="new-password" class="field" />
-        <p class="text-xs text-slate-500">Only needed the first time, when you choose your password.</p>
+        <p class="text-xs text-slate-500">Only needed if you choose your own password on the first sign-in instead of 12345678.</p>
     </div>
 
     <label for="remember" class="flex items-center gap-2 text-sm">

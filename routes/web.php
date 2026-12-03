@@ -1,25 +1,27 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
+use App\Http\Controllers\Auth\AccountPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\ParentLoginController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
 use App\Http\Controllers\Auth\RegisterController;
-use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuardianController;
 use App\Http\Controllers\MarkController;
-use App\Http\Controllers\PortalController;
+use App\Http\Controllers\MarkImportController;
 use App\Http\Controllers\PeopleTransferController;
+use App\Http\Controllers\PortalController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\ReportTemplateController;
-use App\Http\Controllers\StudentController;
-use App\Http\Controllers\UserController;
 use App\Http\Controllers\Setup\AcademicYearController;
 use App\Http\Controllers\Setup\AssignmentController;
 use App\Http\Controllers\Setup\ClassController;
 use App\Http\Controllers\Setup\SubjectController;
 use App\Http\Controllers\Setup\TermController;
+use App\Http\Controllers\StudentController;
+use App\Http\Controllers\UserController;
 use App\Support\Permissions;
 use App\Support\Roles;
 use Illuminate\Support\Facades\Route;
@@ -103,6 +105,12 @@ Route::middleware('auth')->group(function () {
             ->name('marks.store');
     });
 
+    Route::middleware(['permission:'.Permissions::MARKS_ENTER, 'permission:'.Permissions::IMPORT_EXPORT])->prefix('marks/import')->name('marks.import.')->group(function () {
+        Route::post('/', [MarkImportController::class, 'preview'])->name('preview');
+        Route::get('{token}', [MarkImportController::class, 'show'])->name('show');
+        Route::post('{token}/commit', [MarkImportController::class, 'commit'])->name('commit');
+    });
+
     // Report compilation & workflow: compile -> approve -> publish.
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('/', [ReportController::class, 'index'])
@@ -160,6 +168,9 @@ Route::middleware('auth')->group(function () {
     Route::get('audit', [AuditLogController::class, 'index'])
         ->middleware('permission:'.Permissions::AUDIT_LOG)
         ->name('audit.index');
+
+    Route::get('account/password', [AccountPasswordController::class, 'edit'])->name('account.password.edit');
+    Route::put('account/password', [AccountPasswordController::class, 'update'])->name('account.password.update');
 
     // Parent portal: guardians download published reports for their children.
     Route::middleware('permission:'.Permissions::PORTAL_REPORTS_VIEW)->prefix('portal')->name('portal.')->group(function () {
